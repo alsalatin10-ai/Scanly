@@ -1,0 +1,46 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: unzip -oq Scanly_Final.zip
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Accept licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Build APK
+        working-directory: RaqamSaree4-main
+        env:
+          OCR_API_KEY: ${{ secrets.OCR_API_KEY }}
+          OCR_API_KEY_2: ${{ secrets.OCR_API_KEY_2 }}
+          OCR_API_KEY_3: ${{ secrets.OCR_API_KEY_3 }}
+        run: gradle assembleDebug --no-daemon
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp RaqamSaree4-main/app/build/outputs/apk/debug/app-debug.apk Scanly.apk
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest Scanly.apk --title "Scanly - Latest Build" --notes "Scanly" --target ${{ github.sha }}
